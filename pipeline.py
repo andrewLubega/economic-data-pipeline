@@ -1,4 +1,5 @@
 import os
+import sqlite3
 from datetime import datetime
 
 import pandas as pd
@@ -6,7 +7,8 @@ import requests
 from dotenv import load_dotenv
 
 load_dotenv()
-
+DB_PATH ="data/economy.db"
+MAX_AGE_DAYS = 100
 URL = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
 SERIES = {
     "LNS14000000": "Unemployment rate (%)",
@@ -45,9 +47,50 @@ def transform(raw):
     df["value"] = pd.to_numeric(df["value"], errors="coerce")
     return df.sort_values(["series_id", "date"], ignore_index=True)
 
+def check(df):
+    """Stop the pipeline if the data looks wrong, before anything is saved."""
+    for series_id, name in SERIES.items():
+        values = df[df["series_id"] == series_id].dropna(subset=["value"])
+        if values.empty:
+            raise ValueError(f"{name}: No data came back")
+
+        if (values["value"] <= 0).any():
+            raise ValueError(f"{name}: found a value of zero or less")
+
+        latest = datetime.fromisoformat(values["date"].max())
+        age = (datetime.today() - latest).days
+        if age > MAX_AGE_DAYS:
+            raise ValueError(f"{name}: latest data is {age} days old")
+
+        print(f"OK {name}: {len(values)} months, latest {latest:%B %Y}")
+
+def load(df):
+    """Save the table to SQLite. New months are added and revised values are updated."""
+    os.makedirs("data", exist_ok=True)
+    con = sqlite3.connect(DB_PATH)
+    with con:
+        con.execute("""
+            CREATE TABLE IF NOT EXISTS observations(
+                series_id TEXT,
+                date TEXT,
+                value REAL,
+                PRIMARY KEY(series_id, date)
+            )
+        """)
+        con.executemany(
+            """
+            INSERT INTO observations (series_id, date, value)
+            VALUES (?, ?, ?)
+            ON CONFLICT(series_id, date) DO UPDATE SET value = excluded.value
+            """,
+            df[["series_id", "date", "value"]].values.tolist(),
+        )
+    total = con.execute("SELECT COUNT(*) FROM observations").fetchone()[0]
+    con.close()
+    return total
+
 if __name__ == "__main__":
     df = transform(extract())
     print(len(df), "rows from", df["date"].min(), "to", df["date"].max())
-    print(df.groupby("series_id").tail(1))
-    print("Missing values:")
-    print(df[df["value"].isna()])
+    check(df)
+    print("Rows in database:", load(df))
