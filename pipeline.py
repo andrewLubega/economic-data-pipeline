@@ -49,12 +49,12 @@ def transform(raw):
 
 def check(df):
     """Stop the pipeline if the data looks wrong, before anything is saved."""
-    for serieis_id, name in SERIES.items():
-        values = df[df["series_id"]== serieis_id].dropna(subset=["value"])
+    for series_id, name in SERIES.items():
+        values = df[df["series_id"] == series_id].dropna(subset=["value"])
         if values.empty:
             raise ValueError(f"{name}: No data came back")
 
-        if (values["value"] < 0).any():
+        if (values["value"] <= 0).any():
             raise ValueError(f"{name}: found a value of zero or less")
 
         latest = datetime.fromisoformat(values["date"].max())
