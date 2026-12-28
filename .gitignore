@@ -1,0 +1,19 @@
+# Secrets
+.env
+
+# Virtual environments
+.venv/
+venv/
+
+# Editors
+.idea/
+.vscode/
+
+# Python and Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Operating system
+.DS_Store
+Thumbs.db
