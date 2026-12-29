@@ -8,11 +8,16 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: update-data
+
 jobs:
   update:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
 
       - uses: actions/setup-python@v7
         with: 
