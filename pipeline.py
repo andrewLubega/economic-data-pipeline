@@ -82,6 +82,7 @@ def load(df):
             INSERT INTO observations (series_id, date, value)
             VALUES (?, ?, ?)
             ON CONFLICT(series_id, date) DO UPDATE SET value = excluded.value
+            WHERE value IS NOT excluded.value
             """,
             df[["series_id", "date", "value"]].values.tolist(),
         )
